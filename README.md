@@ -11,7 +11,7 @@
 - **避开 Kaggle `/kaggle/working` 19.5 GB 限制**：ComfyUI 与全部权重安装到 `/tmp/ComfyUI`（实测可用空间充裕），输出目录软链接回 `/kaggle/working/comfy_output` 便于右侧 **Output** 面板下载。
 - **16 线程 `aria2c` 断点续传 + 大小校验**：自动跳过已下载文件，避免 Hugging Face 未登录限速假死或损坏文件。
 - **端口就绪检测 + Cloudflare Tunnel**：等待 `127.0.0.1:8188` 真正可访问后再输出临时 HTTPS 链接，减少刚点开就遇到 `502` 的情况。
-- **适配 T4（`CC 7.5`）低显存模式**：自动以 `--lowvram --reserve-vram 1.0 --dont-upcast-attention` 启动，搭配 `ComfyUI-GGUF` 与 `ComfyUI-Manager`。
+- **适配 T4（`CC 7.5`）低显存模式**：自动以 `--lowvram --reserve-vram 1.0 --dont-upcast-attention` 启动，预装 `ComfyUI-GGUF`、`ComfyUI-MultiGPU`（支持双 T4 分模块放卡）与 `ComfyUI-Manager`。
 
 ---
 
@@ -45,9 +45,22 @@
 
 ---
 
+## 双卡 T4 分模块配置 / Dual-GPU Split (`ComfyUI-MultiGPU`)
+
+默认情况下 ComfyUI 只使用 `cuda:0`（单张 T4），另一张 `cuda:1` 空闲。本笔记本已预装 [`ComfyUI-MultiGPU`](https://github.com/pollockjj/ComfyUI-MultiGPU)（支持 **DisTorch2**），推荐按以下方式拆分：
+
+| 模块 | 推荐加载节点 | `device` | 占用估算 |
+| :--- | :--- | :--- | :--- |
+| 主模型 (GGUF) | `Unet Loader (GGUF)`（保持默认） | `cuda:0` | ~`10.77 GiB` |
+| 文本编码器 | `CLIPLoaderMultiGPU`（或 `DisTorch2` 版） | `cuda:1` | ~`14.61 GiB`（略紧时用 DisTorch2 溢出少许层到内存） |
+| 视频 / 音频 VAE | `VAELoaderMultiGPU`（或 `VAELoaderDisTorch2MultiGPU`） | `cuda:1` | ~`2.62 GiB` + `0.56 GiB` |
+
+> **效果说明**：分卡后可大幅减少单卡反复卸载/重加载权重，显著降低 OOM 风险；两张卡是**接力干活**（文本编码阶段 `cuda:1` 工作，采样阶段 `cuda:0` 工作），并非算力直接 ×2。
+
+---
+
 ## 注意事项 / Notes
 
-- **显卡利用**：ComfyUI 默认只使用 `cuda:0`（单张 T4），另一张 `cuda:1` 默认空闲。
 - **磁盘与会话**：模型在 `/tmp` 下，会话结束后会自动清空；成品请及时从 `/kaggle/working/comfy_output` 下载。
 - **算力配额**：Kaggle 免费账号每周有 30 小时 GPU 配额，不用时请及时关闭会话。
 
@@ -58,6 +71,7 @@
 - 模型权重版权归各原始作者/机构所有，本仓库仅提供部署 Notebook 与说明，**不包含任何模型权重**：
   - [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
   - [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF)
+  - [ComfyUI-MultiGPU](https://github.com/pollockjj/ComfyUI-MultiGPU)
   - [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3)
   - [Abiray/MiniMax-H3-Pruned-GGUF](https://huggingface.co/Abiray/MiniMax-H3-Pruned-GGUF)
 - 本项目脚本采用 [MIT License](LICENSE) 开源。
