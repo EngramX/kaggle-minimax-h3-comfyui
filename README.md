@@ -38,10 +38,26 @@
 4. 在 **Cell 5** 输出中找到 `https://xxxx.trycloudflare.com` 链接并打开（**首次通过免费隧道加载前端资源需等待约 15–20 秒**；期间保持 Cell 5 运行不要停止）。
 5. 进入 ComfyUI 网页后：
    - 打开 **Templates → MiniMax H3: Text to Video**（`video_minimax_h3_t2v`）；
-   - 在子图内添加 **`Unet Loader (GGUF)`**，选中 `MiniMax-H3-FL2VA-Pruned-Q4_K_M.gguf` 并连入下游模型输入；
-   - 核对文本编码器、视频 VAE、音频 VAE 下拉框均已指向上述 3 个已下载文件；
-   - Bypass（`Ctrl+B`）用不到的可选节点（如 `turbo LoRA`、`latent upscale`）；
-   - 建议先用 **16:9 / `0.30MP`（约 `736×416`）、`2.0s`、`10` 步** 测试跑通。
+   - 进入 `Text to Video (MiniMax H3)` 子图，添加 **`Unet Loader (GGUF)`**，选中 `MiniMax-H3-FL2VA-Pruned-Q4_K_M.gguf`，将其 `MODEL` 输出接到 **`If/Else Switch (Model)`** 的 `on_false` 输入；
+   - 核对以下 3 个加载器均已指向已下载文件：
+     - `Load CLIP`（`type = "minimax"`）：`qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`
+     - `Load VAE`（视频）：`minimax_h3_video_vae_int8_convrot.safetensors`
+     - `Load VAE`（音频）：`minimax_h3_audio_vae_fp32.safetensors`
+   - 选中并 Bypass（`Ctrl+B`）以下 4 个未使用的可选节点：`Load Diffusion Model`、`Load LoRA`、`Load Latent Upscale Model`、`MiniMax H3 Latent Upscale With Model`（保持 `turbo_mode = false`、`enable_latent_upscale = false`）；
+   - 建议先用 **16:9 / `0.30MP`（`736×416`）、`2.0s`、`10` 步（`res_multistep` / `simple`）** 测试跑通。
+
+---
+
+## T4 实测基准 / Verified Benchmark
+
+在 Kaggle 免费 **Tesla T4**（单卡运行，`LOW_VRAM` + `DynamicVRAM`）上端到端实测通过：
+
+| 参数 | 实测配置 |
+| :--- | :--- |
+| 分辨率 | `16:9` / `0.30MP`（`736×416`，32 的倍数） |
+| 时长 / 帧率 | `2.0s` @ `24fps` |
+| 采样器 / 步数 | `res_multistep` + `simple` / `10` steps（`denoise = 1.00`） |
+| 端到端耗时 | **`872.89s`（约 14.5 分钟）**，输出 `MiniMax_H3_00001_.mp4` |
 
 ---
 
